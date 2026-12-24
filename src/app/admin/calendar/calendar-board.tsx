@@ -339,10 +339,14 @@ export function CalendarBoard({ rooms, bookings: initialBookings }: Props) {
   // showed the morning's bookings all day, and two admins could book the same
   // room without either seeing the other.
   const queryClient = useQueryClient();
+  const calendarYear = current.getFullYear();
   const { data: serverBookings } = useQuery({
-    queryKey: CALENDAR_QUERY_KEY,
-    queryFn: () => listCalendarBookings(),
-    initialData: initialBookings,
+    queryKey: [...CALENDAR_QUERY_KEY, calendarYear],
+    queryFn: () => listCalendarBookings(calendarYear),
+    initialData:
+      calendarYear === new Date().getFullYear()
+        ? initialBookings
+        : undefined,
     refetchInterval: 60_000,
     // A background tab doesn't need the traffic; refetchOnWindowFocus catches
     // it up the moment the user comes back.
@@ -377,13 +381,16 @@ export function CalendarBoard({ rooms, bookings: initialBookings }: Props) {
 
   useEffect(() => {
     if (mutatingRef.current > 0) return;
-    setBookings(serverBookings);
+    if (serverBookings) setBookings(serverBookings);
   }, [serverBookings]);
 
   // A router.refresh() re-renders this client component with fresh props but
   // leaves the query cache untouched, so seed the cache from them as well.
   useEffect(() => {
-    queryClient.setQueryData(CALENDAR_QUERY_KEY, initialBookings);
+    queryClient.setQueryData(
+      [...CALENDAR_QUERY_KEY, new Date().getFullYear()],
+      initialBookings,
+    );
   }, [initialBookings, queryClient]);
 
   // Restore filter + presets on mount
